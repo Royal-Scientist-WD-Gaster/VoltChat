@@ -9,13 +9,21 @@ import string
 import json
 import os
 import sys
+import subprocess
 
+CLIENT_VERSION = "1.0.0"
 HOST = "voltguy." + "pythonanywhere.com"
 BASE_URL = f"https://{HOST}"
 HEX_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
 ROOM_PATTERN = re.compile(r"^[A-Z0-9]{8}$")
 BASE36_CHARS = string.ascii_uppercase + string.digits
 CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".voltchat_config.json")
+
+def parse_version(v_str):
+    try:
+        return tuple(int(x) for x in str(v_str).lstrip("vV").split("."))
+    except Exception:
+        return (0, 0, 0)
 
 def format_display_name(username):
     return f"{username} 🜲" if username == "Voltguy" else username
@@ -30,7 +38,9 @@ def generate_room_code():
 class ChatApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("VoltChat Desktop")
+        self.root.withdraw()
+
+        self.root.title(f"VoltChat Desktop v{CLIENT_VERSION}")
         self.root.geometry("760x540")
         self.root.minsize(580, 380)
 
@@ -41,6 +51,8 @@ class ChatApp:
                 self.root.iconphoto(True, self._app_icon)
             except Exception:
                 pass
+
+        self._show_splash()
 
         cfg = self.load_local_config()
         self.username = cfg.get("username", "")
@@ -69,8 +81,62 @@ class ChatApp:
         if self.username and len(self.pin) >= 4:
             self.save_profile(update_color=False, silent=True)
 
+        threading.Thread(target=self.check_for_updates, args=(True,), daemon=True).start()
         threading.Thread(target=self.poll_server, daemon=True).start()
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
+
+        self.root.after(1600, self._close_splash)
+
+    def _show_splash(self):
+        self.splash = tk.Toplevel(self.root)
+        self.splash.overrideredirect(True)
+        self.splash.configure(bg="#18191c")
+        self.splash.attributes("-topmost", True)
+
+        w, h = 340, 240
+        sw = self.splash.winfo_screenwidth()
+        sh = self.splash.winfo_screenheight()
+        x = (sw - w) // 2
+        y = (sh - h) // 2
+        self.splash.geometry(f"{w}x{h}+{x}+{y}")
+
+        frame = tk.Frame(self.splash, bg="#18191c", highlightbackground="#2f3136", highlightthickness=1)
+        frame.pack(fill="both", expand=True)
+
+        logo_path = resource_path("ST_Logo.png")
+        if not os.path.exists(logo_path):
+            logo_path = "/home/wd-gaster/pictures/ST_Logo.png"
+
+        self._splash_img = None
+        if os.path.exists(logo_path):
+            try:
+                img = tk.PhotoImage(file=logo_path)
+                scale = max(1, (img.width() + 179) // 180, (img.height() + 139) // 140)
+                if scale > 1:
+                    img = img.subsample(scale, scale)
+                self._splash_img = img
+            except Exception:
+                pass
+
+        center_box = tk.Frame(frame, bg="#18191c")
+        center_box.place(relx=0.5, rely=0.5, anchor="center")
+
+        if self._splash_img:
+            tk.Label(center_box, image=self._splash_img, bg="#18191c").pack(pady=(0, 8))
+        else:
+            tk.Label(center_box, text="Sanchez Technologies", fg="#00C8FF", bg="#18191c", font=("Sans", 13, "bold")).pack(pady=(0, 8))
+
+        tk.Label(center_box, text="Loading VoltChat...", fg="#b9bbbe", bg="#18191c", font=("Sans", 9)).pack()
+        self.splash.update()
+
+    def _close_splash(self):
+        if getattr(self, "splash", None):
+            try:
+                self.splash.destroy()
+            except Exception:
+                pass
+            self.splash = None
+        self.root.deiconify()
 
     def load_local_config(self):
         if os.path.exists(CONFIG_PATH):
@@ -94,7 +160,6 @@ class ChatApp:
                 json.dump(data, f, indent=2)
         except Exception:
             pass
-
     def _build_ui(self):
         main_pane = tk.Frame(self.root, bg="#18191c")
         main_pane.pack(fill="both", expand=True)
@@ -157,6 +222,7 @@ class ChatApp:
 
         self.online_list_frame = tk.Frame(self.sidebar, bg="#202225")
         self.online_list_frame.pack(fill="both", expand=True, padx=6)
+
         # ================= RIGHT CONTENT AREA =================
         right_area = tk.Frame(main_pane)
         right_area.pack(side="right", fill="both", expand=True)
@@ -233,12 +299,11 @@ class ChatApp:
         self.dm_display.configure(yscrollcommand=dm_scroll.set)
         dm_scroll.pack(side="right", fill="y")
         self.dm_display.pack(side="left", fill="both", expand=True)
-
         # --- Profile & PIN Tab ---
         pf = ttk.Frame(self.profile_tab)
         pf.pack(fill="both", expand=True, padx=20, pady=18)
 
-        ttk.Label(pf, text="Account & Profile Settings", font=("Sans", 13, "bold")).grid(
+        ttk.Label(pf, text=f"Account & Profile Settings (v{CLIENT_VERSION})", font=("Sans", 13, "bold")).grid(
             row=0, column=0, columnspan=3, sticky="w", pady=(0, 12)
         )
 
@@ -280,7 +345,13 @@ class ChatApp:
         self.color_save_btn = ttk.Button(
             btn_row, text="Update Color", command=lambda: self.save_profile(update_color=True)
         )
-        self.color_save_btn.pack(side="left")
+        self.color_save_btn.pack(side="left", padx=(0, 8))
+
+        ttk.Button(
+            btn_row,
+            text="Check for Updates",
+            command=lambda: threading.Thread(target=self.check_for_updates, args=(False,), daemon=True).start(),
+        ).pack(side="left")
 
         self.status_label = ttk.Label(pf, text="Enter a username and 4+ character PIN to start chatting.", foreground="#555555")
         self.status_label.grid(row=6, column=0, columnspan=3, sticky="w")
@@ -298,6 +369,91 @@ class ChatApp:
         self.delete_acct_btn.grid(row=7, column=0, columnspan=2, sticky="w", pady=(18, 0))
 
         self.render_room_tabs()
+
+    def check_for_updates(self, silent=True):
+        try:
+            res = self.session.get(f"{BASE_URL}/version", timeout=4)
+            if not res.ok:
+                if not silent:
+                    self.root.after(0, lambda: messagebox.showerror("Update Check", "Could not reach update server."))
+                return
+
+            data = res.json()
+            latest = str(data.get("client_version", CLIENT_VERSION)).strip()
+            if parse_version(latest) <= parse_version(CLIENT_VERSION):
+                if not silent:
+                    self.root.after(0, lambda: messagebox.showinfo("Up to Date", f"You are running the latest version (v{CLIENT_VERSION})."))
+                return
+
+            is_win = sys.platform.startswith("win")
+            dl_url = data.get("win_url", "") if is_win else data.get("linux_url", "")
+            if not dl_url:
+                if not silent:
+                    self.root.after(0, lambda: messagebox.showinfo("Update Available", f"Version v{latest} is available, but no download URL is configured yet."))
+                return
+
+            self.root.after(0, self._prompt_and_install_update, latest, dl_url)
+        except Exception as e:
+            if not silent:
+                self.root.after(0, lambda: messagebox.showerror("Update Error", str(e)))
+
+    def _prompt_and_install_update(self, latest_ver, dl_url):
+        ask = messagebox.askyesno(
+            "Update Available",
+            f"VoltChat v{latest_ver} is available (you have v{CLIENT_VERSION}).\n\nDownload and restart now?",
+        )
+        if not ask:
+            return
+
+        self.status_label.config(text=f"Downloading v{latest_ver}...", foreground="#5865f2")
+        self.notebook.select(self.profile_tab)
+
+        def _download_and_swap():
+            try:
+                is_win = sys.platform.startswith("win")
+                if is_win:
+                    if not getattr(sys, "frozen", False):
+                        self.root.after(0, lambda: messagebox.showinfo("Source Mode", "Running from .py script—pull latest chatclient.py to update."))
+                        return
+                    current_bin = sys.executable
+                else:
+                    current_bin = os.environ.get("APPIMAGE") or (sys.executable if getattr(sys, "frozen", False) else None)
+                    if not current_bin:
+                        self.root.after(0, lambda: messagebox.showinfo("Source Mode", "Running from .py script—pull latest chatclient.py to update."))
+                        return
+
+                tmp_bin = current_bin + ".new"
+                with self.session.get(dl_url, stream=True, timeout=30) as r:
+                    r.raise_for_status()
+                    with open(tmp_bin, "wb") as f:
+                        for chunk in r.iter_content(chunk_size=65536):
+                            if chunk:
+                                f.write(chunk)
+
+                if is_win:
+                    bat_path = os.path.join(os.path.dirname(current_bin), "voltchat_update.bat")
+                    with open(bat_path, "w", encoding="utf-8") as bat:
+                        bat.write(
+                            f'@echo off\n'
+                            f'timeout /t 2 /nobreak > nul\n'
+                            f'move /y "{tmp_bin}" "{current_bin}"\n'
+                            f'start "" "{current_bin}"\n'
+                            f'del "%~f0"\n'
+                        )
+                    self.running = False
+                    subprocess.Popen(["cmd", "/c", bat_path], creationflags=subprocess.CREATE_NO_WINDOW)
+                    self.root.after(0, self.root.destroy)
+                else:
+                    os.chmod(tmp_bin, 0o755)
+                    os.replace(tmp_bin, current_bin)
+                    self.running = False
+                    subprocess.Popen([current_bin])
+                    self.root.after(0, self.root.destroy)
+
+            except Exception as e:
+                self.root.after(0, lambda: messagebox.showerror("Update Failed", f"Could not install update:\n{e}"))
+
+        threading.Thread(target=_download_and_swap, daemon=True).start()
     def render_room_tabs(self):
         for w in self.room_tabs_frame.winfo_children():
             w.destroy()
