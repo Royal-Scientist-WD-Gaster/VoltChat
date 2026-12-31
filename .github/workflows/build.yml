@@ -24,9 +24,53 @@ jobs:
       - name: Convert PNG to multi-size ICO
         run: |
           python -c "from PIL import Image; img = Image.open('VltChtIco.png').convert('RGBA'); img.save('VltChtIco.ico', format='ICO', sizes=[(16,16), (32,32), (48,48), (64,64), (128,128), (256,256)])"
+      - name: Generate Windows Version Info (Sanchez Technologies)
+        shell: python
+        run: |
+          import re
+          with open("chatclient.py", "r", encoding="utf-8") as f:
+              m = re.search(r'CLIENT_VERSION\s*=\s*"([^"]+)"', f.read())
+          ver = m.group(1) if m else "1.0.0"
+          parts = [int(x) for x in ver.split(".") if x.isdigit()]
+          while len(parts) < 4:
+              parts.append(0)
+          v_tuple = tuple(parts[:4])
+
+          info = f"""VSVersionInfo(
+            ffi=FixedFileInfo(
+              filevers={v_tuple},
+              prodvers={v_tuple},
+              mask=0x3f,
+              flags=0x0,
+              OS=0x40004,
+              fileType=0x1,
+              subtype=0x0,
+              date=(0, 0)
+            ),
+            kids=[
+              StringFileInfo([
+                StringTable(
+                  '040904B0',
+                  [
+                    StringStruct('CompanyName', 'Sanchez Technologies'),
+                    StringStruct('FileDescription', 'VoltChat Desktop Client'),
+                    StringStruct('FileVersion', '{ver}'),
+                    StringStruct('InternalName', 'VoltChat'),
+                    StringStruct('LegalCopyright', 'Copyright (c) 2026 Sanchez Technologies'),
+                    StringStruct('OriginalFilename', 'VoltChat.exe'),
+                    StringStruct('ProductName', 'VoltChat'),
+                    StringStruct('ProductVersion', '{ver}')
+                  ]
+                )
+              ]),
+              VarFileInfo([VarStruct('Translation', [1033, 1200])])
+            ]
+          )"""
+          with open("version_info.txt", "w", encoding="utf-8") as out:
+              out.write(info)
       - name: Build VoltChat.exe
         run: |
-          pyinstaller --onefile --windowed --name VoltChat --icon=VltChtIco.ico --add-data "VltChtIco.png;." chatclient.py
+          pyinstaller --onefile --windowed --name VoltChat --icon=VltChtIco.ico --version-file=version_info.txt --add-data "VltChtIco.png;." --add-data "ST_Logo.png;." chatclient.py
       - uses: actions/upload-artifact@v4
         with:
           name: VoltChat-Windows
@@ -47,7 +91,7 @@ jobs:
           pip install requests pyinstaller
       - name: Build Linux binary and AppImage
         run: |
-          pyinstaller --onefile --windowed --name VoltChat --add-data "VltChtIco.png:." chatclient.py
+          pyinstaller --onefile --windowed --name VoltChat --add-data "VltChtIco.png:." --add-data "ST_Logo.png:." chatclient.py
           mkdir -p VoltChat.AppDir/usr/bin
           cp dist/VoltChat VoltChat.AppDir/usr/bin/VoltChat
           cp VltChtIco.png VoltChat.AppDir/VltChtIco.png
