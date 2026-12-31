@@ -1,38 +1,79 @@
-name: Build VoltChat Windows EXE
+name: Build and Release VoltChat
 
 on:
   push:
-    branches: [ "main", "master" ]
+    tags:
+      - "v*"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
     runs-on: windows-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install requests pyinstaller pillow
-
       - name: Convert PNG to multi-size ICO
         run: |
           python -c "from PIL import Image; img = Image.open('VltChtIco.png').convert('RGBA'); img.save('VltChtIco.ico', format='ICO', sizes=[(16,16), (32,32), (48,48), (64,64), (128,128), (256,256)])"
-
       - name: Build VoltChat.exe
         run: |
           pyinstaller --onefile --windowed --name VoltChat --icon=VltChtIco.ico --add-data "VltChtIco.png;." chatclient.py
-
-      - name: Upload VoltChat.exe artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: VoltChat-Windows
           path: dist/VoltChat.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk wget fuse
+          python -m pip install --upgrade pip
+          pip install requests pyinstaller
+      - name: Build Linux binary and AppImage
+        run: |
+          pyinstaller --onefile --windowed --name VoltChat --add-data "VltChtIco.png:." chatclient.py
+          mkdir -p VoltChat.AppDir/usr/bin
+          cp dist/VoltChat VoltChat.AppDir/usr/bin/VoltChat
+          cp VltChtIco.png VoltChat.AppDir/VltChtIco.png
+          cp VltChtIco.png VoltChat.AppDir/.DirIcon
+          printf '#!/bin/bash\nHERE="$(dirname "$(readlink -f "${0}")")"\nexec "${HERE}/usr/bin/VoltChat" "$@"\n' > VoltChat.AppDir/AppRun
+          chmod +x VoltChat.AppDir/AppRun
+          printf '[Desktop Entry]\nType=Application\nName=VoltChat\nExec=VoltChat\nIcon=VltChtIco\nCategories=Network;InstantMessaging;\nTerminal=false\n' > VoltChat.AppDir/VoltChat.desktop
+          wget -q https://github.com
+          chmod +x appimagetool-x86_64.AppImage
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run VoltChat.AppDir VoltChat-x86_64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoltChat-Linux
+          path: VoltChat-x86_64.AppImage
+
+  publish-release:
+    needs: [build-windows, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/VoltChat-Windows/VoltChat.exe
+            artifacts/VoltChat-Linux/VoltChat-x86_64.AppImage
