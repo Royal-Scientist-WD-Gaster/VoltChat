@@ -11,7 +11,7 @@ import os
 import sys
 import subprocess
 
-CLIENT_VERSION = "1.0.0"
+CLIENT_VERSION = "1.0.1"
 HOST = "voltguy." + "pythonanywhere.com"
 BASE_URL = f"https://{HOST}"
 HEX_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
