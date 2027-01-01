@@ -88,19 +88,20 @@ class ChatApp:
         self.root.after(1600, self._close_splash)
 
     def _show_splash(self):
+        splash_bg = "#d8dce3"
         self.splash = tk.Toplevel(self.root)
         self.splash.overrideredirect(True)
-        self.splash.configure(bg="#18191c")
+        self.splash.configure(bg=splash_bg)
         self.splash.attributes("-topmost", True)
 
-        w, h = 340, 240
+        w, h = 440, 320
         sw = self.splash.winfo_screenwidth()
         sh = self.splash.winfo_screenheight()
         x = (sw - w) // 2
         y = (sh - h) // 2
         self.splash.geometry(f"{w}x{h}+{x}+{y}")
 
-        frame = tk.Frame(self.splash, bg="#18191c", highlightbackground="#2f3136", highlightthickness=1)
+        frame = tk.Frame(self.splash, bg=splash_bg, highlightbackground="#aeb4be", highlightthickness=1)
         frame.pack(fill="both", expand=True)
 
         logo_path = resource_path("ST_Logo.png")
@@ -111,22 +112,23 @@ class ChatApp:
         if os.path.exists(logo_path):
             try:
                 img = tk.PhotoImage(file=logo_path)
-                scale = max(1, (img.width() + 179) // 180, (img.height() + 139) // 140)
+                # Keep logo large—only scale down if wider than 320px or taller than 220px
+                scale = max(1, (img.width() + 319) // 320, (img.height() + 219) // 220)
                 if scale > 1:
                     img = img.subsample(scale, scale)
                 self._splash_img = img
             except Exception:
                 pass
 
-        center_box = tk.Frame(frame, bg="#18191c")
+        center_box = tk.Frame(frame, bg=splash_bg)
         center_box.place(relx=0.5, rely=0.5, anchor="center")
 
         if self._splash_img:
-            tk.Label(center_box, image=self._splash_img, bg="#18191c").pack(pady=(0, 8))
+            tk.Label(center_box, image=self._splash_img, bg=splash_bg).pack(pady=(0, 10))
         else:
-            tk.Label(center_box, text="Sanchez Technologies", fg="#00C8FF", bg="#18191c", font=("Sans", 13, "bold")).pack(pady=(0, 8))
+            tk.Label(center_box, text="Sanchez Technologies", fg="#18191c", bg=splash_bg, font=("Sans", 15, "bold")).pack(pady=(0, 10))
 
-        tk.Label(center_box, text="Loading VoltChat...", fg="#b9bbbe", bg="#18191c", font=("Sans", 9)).pack()
+        tk.Label(center_box, text="Loading VoltChat...", fg="#3a3f47", bg=splash_bg, font=("Sans", 10, "bold")).pack()
         self.splash.update()
 
     def _close_splash(self):
