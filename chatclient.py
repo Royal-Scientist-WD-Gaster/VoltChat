@@ -11,7 +11,7 @@ import os
 import sys
 import subprocess
 
-CLIENT_VERSION = "1.0.2"
+CLIENT_VERSION = "1.0.3"
 HOST = "voltguy." + "pythonanywhere.com"
 BASE_URL = f"https://{HOST}"
 HEX_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -94,7 +94,7 @@ class ChatApp:
         self.splash.configure(bg=splash_bg)
         self.splash.attributes("-topmost", True)
 
-        w, h = 560, 420
+        w, h = 540, 580
         sw = self.splash.winfo_screenwidth()
         sh = self.splash.winfo_screenheight()
         x = (sw - w) // 2
@@ -112,12 +112,10 @@ class ChatApp:
         if os.path.exists(logo_path):
             try:
                 img = tk.PhotoImage(file=logo_path)
-                # Keep logo large—fit up to 460x310
-                scale = max(1, (img.width() + 459) // 460, (img.height() + 309) // 310)
+                # Keep full 512x512 size (only scale down if larger than 512x512)
+                scale = max(1, (img.width() + 511) // 512, (img.height() + 511) // 512)
                 if scale > 1:
                     img = img.subsample(scale, scale)
-                elif img.width() <= 220 and img.height() <= 150:
-                    img = img.zoom(2, 2)
                 self._splash_img = img
             except Exception:
                 pass
@@ -126,9 +124,9 @@ class ChatApp:
         center_box.place(relx=0.5, rely=0.5, anchor="center")
 
         if self._splash_img:
-            tk.Label(center_box, image=self._splash_img, bg=splash_bg).pack(pady=(0, 12))
+            tk.Label(center_box, image=self._splash_img, bg=splash_bg).pack(pady=(0, 8))
         else:
-            tk.Label(center_box, text="Sanchez Technologies", fg="#18191c", bg=splash_bg, font=("Sans", 18, "bold")).pack(pady=(0, 12))
+            tk.Label(center_box, text="Sanchez Technologies", fg="#18191c", bg=splash_bg, font=("Sans", 20, "bold")).pack(pady=(0, 8))
 
         tk.Label(center_box, text="Loading VoltChat...", fg="#3a3f47", bg=splash_bg, font=("Sans", 11, "bold")).pack()
         self.splash.update()
