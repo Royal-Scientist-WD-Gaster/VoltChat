@@ -112,7 +112,7 @@ jobs:
           name: VoltChat-Linux
           path: VoltChat-x86_64.AppImage
 
-    publish-release:
+  publish-release:
     needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
     steps:
