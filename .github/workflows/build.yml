@@ -112,17 +112,18 @@ jobs:
           name: VoltChat-Linux
           path: VoltChat-x86_64.AppImage
 
-  publish-release:
+    publish-release:
     needs: [build-windows, build-linux]
-    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Create GitHub Release
+      - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'VoltChat Latest Build' }}
           files: |
             artifacts/VoltChat-Windows/VoltChat.exe
             artifacts/VoltChat-Linux/VoltChat-x86_64.AppImage
