@@ -11,7 +11,7 @@ import os
 import sys
 import subprocess
 
-CLIENT_VERSION = "1.0.1"
+CLIENT_VERSION = "1.0.2"
 HOST = "voltguy." + "pythonanywhere.com"
 BASE_URL = f"https://{HOST}"
 HEX_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -94,7 +94,7 @@ class ChatApp:
         self.splash.configure(bg=splash_bg)
         self.splash.attributes("-topmost", True)
 
-        w, h = 440, 320
+        w, h = 560, 420
         sw = self.splash.winfo_screenwidth()
         sh = self.splash.winfo_screenheight()
         x = (sw - w) // 2
@@ -112,10 +112,12 @@ class ChatApp:
         if os.path.exists(logo_path):
             try:
                 img = tk.PhotoImage(file=logo_path)
-                # Keep logo large—only scale down if wider than 320px or taller than 220px
-                scale = max(1, (img.width() + 319) // 320, (img.height() + 219) // 220)
+                # Keep logo large—fit up to 460x310
+                scale = max(1, (img.width() + 459) // 460, (img.height() + 309) // 310)
                 if scale > 1:
                     img = img.subsample(scale, scale)
+                elif img.width() <= 220 and img.height() <= 150:
+                    img = img.zoom(2, 2)
                 self._splash_img = img
             except Exception:
                 pass
@@ -124,11 +126,11 @@ class ChatApp:
         center_box.place(relx=0.5, rely=0.5, anchor="center")
 
         if self._splash_img:
-            tk.Label(center_box, image=self._splash_img, bg=splash_bg).pack(pady=(0, 10))
+            tk.Label(center_box, image=self._splash_img, bg=splash_bg).pack(pady=(0, 12))
         else:
-            tk.Label(center_box, text="Sanchez Technologies", fg="#18191c", bg=splash_bg, font=("Sans", 15, "bold")).pack(pady=(0, 10))
+            tk.Label(center_box, text="Sanchez Technologies", fg="#18191c", bg=splash_bg, font=("Sans", 18, "bold")).pack(pady=(0, 12))
 
-        tk.Label(center_box, text="Loading VoltChat...", fg="#3a3f47", bg=splash_bg, font=("Sans", 10, "bold")).pack()
+        tk.Label(center_box, text="Loading VoltChat...", fg="#3a3f47", bg=splash_bg, font=("Sans", 11, "bold")).pack()
         self.splash.update()
 
     def _close_splash(self):
