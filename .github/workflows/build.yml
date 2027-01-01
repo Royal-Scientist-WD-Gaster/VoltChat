@@ -12,12 +12,15 @@ on:
 permissions:
   contents: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install dependencies
@@ -74,7 +77,7 @@ jobs:
       - name: Build VoltChat.exe
         run: |
           pyinstaller --onefile --windowed --name VoltChat --icon=VltChtIco.ico --version-file=version_info.txt --add-data "VltChtIco.png;." --add-data "ST_Logo.png;." chatclient.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: VoltChat-Windows
           path: dist/VoltChat.exe
@@ -82,8 +85,8 @@ jobs:
   build-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install system and Python dependencies
@@ -107,7 +110,7 @@ jobs:
           wget -q "https://${HOST_PART}${PATH_PART}"
           chmod +x appimagetool-x86_64.AppImage
           ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run VoltChat.AppDir VoltChat-x86_64.AppImage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: VoltChat-Linux
           path: VoltChat-x86_64.AppImage
@@ -116,7 +119,7 @@ jobs:
     needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           path: artifacts
       - name: Create or Update GitHub Release
