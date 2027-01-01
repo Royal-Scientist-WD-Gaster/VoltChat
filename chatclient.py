@@ -718,9 +718,10 @@ class ChatApp:
                     self.root.after(0, self._on_auth_success, switched_user)
                 else:
                     err = data.get("error", "Authentication failed.")
-                    self.root.after(0, self._on_auth_error, err, silent)
+                    is_banned = bool(data.get("banned", False))
+                    self.root.after(0, self._on_auth_error, err, silent, is_banned)
             except Exception as e:
-                self.root.after(0, self._on_auth_error, f"Connection error: {e}", silent)
+                self.root.after(0, self._on_auth_error, f"Connection error: {e}", silent, False)
 
         threading.Thread(target=_auth, daemon=True).start()
 
@@ -741,12 +742,16 @@ class ChatApp:
         self.notebook.select(self.chat_tab)
         self.msg_entry.focus_set()
 
-    def _on_auth_error(self, err, silent=False):
+    def _on_auth_error(self, err, silent=False, is_banned=False):
         self.save_btn.config(state="normal")
         self.color_save_btn.config(state="normal")
-        self.status_label.config(text=err, foreground="red")
-        if not silent:
-            messagebox.showerror("Profile Error", err)
+        first_line = err.splitlines()[0] if err else "Authentication failed."
+        self.status_label.config(text=first_line, foreground="red")
+        if is_banned:
+            self.sidebar_user_lbl.config(text="BANNED", fg="#ff5555")
+            self.sidebar_sub_lbl.config(text="Account suspended")
+        if not silent or is_banned:
+            messagebox.showerror("Account Banned" if is_banned else "Profile Error", err)
 
     def delete_account(self):
         target_user = self.username if self.authenticated else self.user_var.get().strip()[:20]
@@ -813,14 +818,21 @@ class ChatApp:
         self.status_label.config(text=err, foreground="#FF0000")
         messagebox.showerror("Delete Failed", err)
 
-    def _handle_banned_kick(self):
+    def _handle_banned_kick(self, reason="", offending_msg=""):
         if not self.authenticated:
             return
         self.authenticated = False
         self.sidebar_user_lbl.config(text="BANNED", fg="#ff5555")
         self.sidebar_sub_lbl.config(text="Account suspended")
         self.notebook.select(self.profile_tab)
-        messagebox.showerror("Account Banned", "Your account has been banned by an admin.")
+
+        details = "Your account has been banned by an admin."
+        if reason:
+            details += f"\n\nReason: {reason}"
+        if offending_msg:
+            details += f'\nOffending message: "{offending_msg}"'
+        self.status_label.config(text=f"Banned: {reason or 'Suspended by admin'}", foreground="red")
+        messagebox.showerror("Account Banned", details)
     def append_dm(self, sender, recipient, color, text):
         if not HEX_PATTERN.match(color):
             color = "#00C8FF"
@@ -862,7 +874,8 @@ class ChatApp:
                     timeout=3,
                 )
                 if res.status_code == 403:
-                    self.root.after(0, self._handle_banned_kick)
+                    d = res.json()
+                    self.root.after(0, self._handle_banned_kick, d.get("ban_reason", ""), d.get("ban_message", ""))
             except Exception:
                 pass
 
@@ -888,7 +901,8 @@ class ChatApp:
                     timeout=3,
                 )
                 if res.status_code == 403:
-                    self.root.after(0, self._handle_banned_kick)
+                    d = res.json()
+                    self.root.after(0, self._handle_banned_kick, d.get("ban_reason", ""), d.get("ban_message", ""))
             except Exception:
                 pass
 
@@ -903,8 +917,10 @@ class ChatApp:
                     json={"username": self.username if self.authenticated else "", "color": self.name_color, "room_code": room},
                     timeout=3,
                 )
-                if hb.status_code == 403 and hb.json().get("banned"):
-                    self.root.after(0, self._handle_banned_kick)
+                if hb.status_code == 403:
+                    d = hb.json()
+                    if d.get("banned"):
+                        self.root.after(0, self._handle_banned_kick, d.get("ban_reason", ""), d.get("ban_message", ""))
                 elif hb.ok:
                     self.root.after(0, self.update_online_sidebar, hb.json().get("online", []))
             except Exception:
