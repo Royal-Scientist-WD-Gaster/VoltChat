@@ -56,7 +56,7 @@ jobs:
                     StringStruct('FileDescription', 'VoltChat Desktop Client'),
                     StringStruct('FileVersion', '{ver}'),
                     StringStruct('InternalName', 'VoltChat'),
-                    StringStruct('LegalCopyright', 'Copyright (c) 2026 Sanchez Technologies'),
+                    StringStruct('LegalCopyright', 'Copyright (c) 2027 Sanchez Technologies'),
                     StringStruct('OriginalFilename', 'VoltChat.exe'),
                     StringStruct('ProductName', 'VoltChat'),
                     StringStruct('ProductVersion', '{ver}')
@@ -99,7 +99,9 @@ jobs:
           printf '#!/bin/bash\nHERE="$(dirname "$(readlink -f "${0}")")"\nexec "${HERE}/usr/bin/VoltChat" "$@"\n' > VoltChat.AppDir/AppRun
           chmod +x VoltChat.AppDir/AppRun
           printf '[Desktop Entry]\nType=Application\nName=VoltChat\nExec=VoltChat\nIcon=VltChtIco\nCategories=Network;InstantMessaging;\nTerminal=false\n' > VoltChat.AppDir/VoltChat.desktop
-          wget -q https://github.com
+          BASE="https://github.com"
+          PATH_PART="/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
+          wget -q "${BASE}${PATH_PART}"
           chmod +x appimagetool-x86_64.AppImage
           ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run VoltChat.AppDir VoltChat-x86_64.AppImage
       - uses: actions/upload-artifact@v4
