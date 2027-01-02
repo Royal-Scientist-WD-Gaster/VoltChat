@@ -11,7 +11,7 @@ import os
 import sys
 import subprocess
 
-CLIENT_VERSION = "1.0.4"
+CLIENT_VERSION = "1.0.5"
 HOST = "voltguy." + "pythonanywhere.com"
 BASE_URL = f"https://{HOST}"
 HEX_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -350,7 +350,7 @@ class ChatApp:
 
         ttk.Button(
             btn_row,
-            text="Check for Updates",
+            text="Scan for Updates",
             command=lambda: threading.Thread(target=self.check_for_updates, args=(False,), daemon=True).start(),
         ).pack(side="left")
 
@@ -376,7 +376,7 @@ class ChatApp:
             res = self.session.get(f"{BASE_URL}/version", timeout=4)
             if not res.ok:
                 if not silent:
-                    self.root.after(0, lambda: messagebox.showerror("Update Check", "Could not reach update server."))
+                    self.root.after(0, lambda: messagebox.showerror("Update Scan", "Could not reach update server."))
                 return
 
             data = res.json()
